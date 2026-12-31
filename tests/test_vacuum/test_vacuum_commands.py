@@ -76,6 +76,7 @@ async def test_async_return_to_base(mock_robovac, mock_vacuum_data) -> None:
         ("T2190", {"101": True}),
         ("T2193", {"101": True}),
         ("T2194", {"101": True}),
+        ("T2253", {"101": True}),
         ("T2259", {"101": True}),
         ("T2275", {"153": "AggB"}),
         ("T2351", {"153": True}),
@@ -138,6 +139,48 @@ async def test_async_start_model_specific(mock_robovac, mock_vacuum_data: Any, m
         # Now that we've updated the implementation, L60 should send base64 value "BBoCCAE="
         # instead of "auto" for the MODE command
         mock_l60.async_set.assert_called_once_with({"152": "BBoCCAE="})
+
+
+@pytest.mark.asyncio
+async def test_async_start_t2253_resumes_with_dp122_continue(mock_vacuum_data) -> None:
+    """T2253 resume must set DP122 to Continue while paused."""
+    with patch("custom_components.robovac.robovac.TuyaDevice.__init__", return_value=None):
+        robovac = RoboVac(
+            model_code="T2253",
+            device_id="test_id",
+            host="192.168.1.100",
+            local_key="test_key",
+        )
+    robovac.async_set = AsyncMock(return_value=True)
+
+    with patch("custom_components.robovac.vacuum.RoboVac", return_value=robovac):
+        entity = RoboVacEntity(mock_vacuum_data)
+        entity.tuyastatus = {"2": True, "5": "auto", "15": "standby", "122": "Pause"}
+        await entity.async_start()
+
+    robovac.async_set.assert_awaited_once_with(
+        {"5": "Auto", "2": True, "122": "Continue"}
+    )
+
+
+@pytest.mark.asyncio
+async def test_async_start_t2253_from_dock_omits_continue(mock_vacuum_data) -> None:
+    """T2253 start from dock keeps the normal MODE/START_PAUSE payload."""
+    with patch("custom_components.robovac.robovac.TuyaDevice.__init__", return_value=None):
+        robovac = RoboVac(
+            model_code="T2253",
+            device_id="test_id",
+            host="192.168.1.100",
+            local_key="test_key",
+        )
+    robovac.async_set = AsyncMock(return_value=True)
+
+    with patch("custom_components.robovac.vacuum.RoboVac", return_value=robovac):
+        entity = RoboVacEntity(mock_vacuum_data)
+        entity.tuyastatus = {"2": False, "5": "Nosweep", "15": "Charging", "122": "Nosweep"}
+        await entity.async_start()
+
+    robovac.async_set.assert_awaited_once_with({"5": "Auto", "2": True})
 
 
 @pytest.mark.asyncio

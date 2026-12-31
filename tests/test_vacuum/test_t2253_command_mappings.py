@@ -55,6 +55,11 @@ def test_t2253_error_code_mapping(mock_t2253_robovac) -> None:
     assert mock_t2253_robovac.getRoboVacHumanReadableValue(RobovacCommand.ERROR, "0") == "No error"
 
 
+def test_t2253_return_home_uses_boolean(mock_t2253_robovac) -> None:
+    """Test T2253 return-to-home sends boolean True, not the 'return' string."""
+    assert mock_t2253_robovac.getRoboVacCommandValue(RobovacCommand.RETURN_HOME, "return") is True
+
+
 def test_t2253_model_has_commands(mock_t2253_robovac) -> None:
     """Test that T2253 model has required commands defined."""
     commands = mock_t2253_robovac.model_details.commands

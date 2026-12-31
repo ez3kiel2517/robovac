@@ -469,6 +469,17 @@ class RoboVacEntity(StateVacuumEntity):
             self.get_dps_code("MODE"): self.vacuum.getRoboVacCommandValue(RobovacCommand.MODE, mode)
         }
 
+    def _is_t2253_paused(self) -> bool:
+        """Return whether a T2253 reports the paused sub-state on DP122."""
+        if self.model_code != "T2253" or self.tuyastatus is None:
+            return False
+
+        raw_continue_state = self.tuyastatus.get("122")
+        return (
+            isinstance(raw_continue_state, str)
+            and raw_continue_state.casefold() == "pause"
+        )
+
     # ------------------------------------------------------------------
     # Lightweight protobuf helpers for models that use binary-encoded
     # commands on DPS 152 (e.g. T2278).  Only varint (wire-type 0) and
@@ -1654,6 +1665,11 @@ class RoboVacEntity(StateVacuumEntity):
         if not payload:
             _LOGGER.error("%s does not declare a start command", self.model_code)
             return
+
+        # T2253 acknowledges MODE/START_PAUSE while paused but stays in standby.
+        # DP122 must transition from "Pause" to "Continue" to resume cleaning.
+        if self._is_t2253_paused():
+            payload["122"] = "Continue"
 
         await self.vacuum.async_set(payload)
 
